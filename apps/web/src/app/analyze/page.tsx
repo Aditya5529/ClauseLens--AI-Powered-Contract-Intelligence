@@ -2,25 +2,53 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Upload, FileText, ArrowLeft, Loader2 } from "lucide-react";
+import { Upload, FileText, ArrowLeft, Loader2, AlertCircle } from "lucide-react";
 
 export default function AnalyzePage() {
+    const router = useRouter();
     const [role, setRole] = useState("buyer");
     const [text, setText] = useState("");
     const [compareMode, setCompareMode] = useState(false);
     const [textB, setTextB] = useState("");
     const [isAnalyzing, setIsAnalyzing] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     const handleAnalyze = async () => {
         setIsAnalyzing(true);
-        // TODO: Connect to API
-        setTimeout(() => setIsAnalyzing(false), 2000);
+        setError(null);
+        try {
+            const response = await fetch("/api/analyze", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    text: text,
+                    role: role
+                })
+            });
+
+            if (!response.ok) {
+                const errData = await response.json();
+                throw new Error(errData.detail || "Analysis failed");
+            }
+
+            const data = await response.json();
+            if (data.id) {
+                router.push(`/dashboard/${data.id}`);
+            } else {
+                throw new Error("Invalid response from server");
+            }
+        } catch (err: any) {
+            setError(err.message);
+        } finally {
+            setIsAnalyzing(false);
+        }
     };
 
     const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>, target: "A" | "B") => {
@@ -138,6 +166,13 @@ export default function AnalyzePage() {
                             </Card>
                         )}
                     </div>
+
+                    {error && (
+                        <div className="flex items-center gap-2 rounded-md bg-destructive/15 p-3 text-destructive">
+                            <AlertCircle className="h-4 w-4" />
+                            <p className="text-sm font-medium">{error}</p>
+                        </div>
+                    )}
 
                     <Button size="lg" className="w-full" onClick={handleAnalyze} disabled={isAnalyzing || !text}>
                         {isAnalyzing ? (

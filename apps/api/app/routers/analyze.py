@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
-from app.schemas import AnalysisResult, ContractRole, ExtractedContract, ObligationsOutput, RiskOutput, Scores
+from app.schemas import AnalysisResult, ContractRole, ExtractedContract, ObligationsOutput, RiskOutput, Scores, Obligation, RiskFlag, NegotiationItem, RiskCategory
 from app.agent import (
     extractor_agent, obligations_agent, risks_agent, 
     run_agent_with_fallback
@@ -64,6 +64,7 @@ async def analyze_contract(
         summary_text = f"Analysis for {request.role.value}. Detected {len(risks_out.risks)} risks and {len(obligations_out.obligations)} obligations."
 
         analysis_result = AnalysisResult(
+            id=request_id,
             summary=summary_text,
             role=request.role,
             scores=risks_out.scores,
@@ -96,3 +97,28 @@ async def analyze_contract(
     except Exception as e:
         logfire.error(f"Analysis failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+@router.get("/analysis/{id}", response_model=AnalysisResult)
+async def get_analysis(
+    id: str,
+    db: AsyncSession = Depends(get_db)
+):
+    result = await db.get(Analysis, id)
+    if not result:
+        raise HTTPException(status_code=404, detail="Analysis not found")
+    
+    # Map DB model back to Pydantic schema
+    # Negotiation pack default handling if None
+    neg_pack = result.negotiation_pack if result.negotiation_pack else []
+    
+    return AnalysisResult(
+        id=result.id,
+        summary=result.summary if result.summary else "",
+        role=ContractRole(result.role),
+        scores=Scores(**result.scores) if result.scores else Scores(overall=0, by_category={}),
+        obligations=[Obligation(**o) for o in (result.obligations or [])],
+        risks=[RiskFlag(**r) for r in (result.risks or [])],
+        negotiation_pack=[NegotiationItem(**i) for i in neg_pack],
+        missing_clauses=[RiskCategory(m) for m in (result.missing_clauses or [])],
+        key_dates=result.key_dates or []
+    )

@@ -130,6 +130,7 @@ class NegotiationPack(BaseModel):
 # -------------------------------------------------------------------------
 
 class AnalysisResult(BaseModel):
+    id: Optional[str] = None # Added for UI navigation
     summary: str = Field(..., max_length=350)
     role: ContractRole
     scores: Scores
