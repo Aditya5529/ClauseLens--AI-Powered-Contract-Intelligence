@@ -11,6 +11,7 @@ import { RiskHeatmap } from "@/components/risk-heatmap";
 import { ObligationsList } from "@/components/obligations-list";
 import { RisksList } from "@/components/risks-list";
 import { NegotiationPack } from "@/components/negotiation-pack";
+import { ChatInterface } from "@/components/chat-interface";
 
 const fetcher = (url: string) => fetch(url).then((res) => {
     if (!res.ok) throw new Error("Failed to fetch analysis");
@@ -139,6 +140,7 @@ export default function DashboardPage() {
                         )}
                     </TabsContent>
                 </Tabs>
+                <ChatInterface analysisId={id} />
             </div>
         </div>
     );
