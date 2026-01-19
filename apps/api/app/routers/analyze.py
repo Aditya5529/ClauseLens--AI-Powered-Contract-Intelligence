@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
-from app.schemas import AnalysisResult, ContractRole, ExtractedContract, ObligationsOutput, RiskOutput, Scores, Obligation, RiskFlag, NegotiationItem, RiskCategory
+from app.schemas import AnalysisResult, ContractRole, ExtractedContract, ObligationsOutput, RiskOutput, Scores, Obligation, RiskFlag, NegotiationItem, RiskCategory, NegotiationPack
 from app.agent import (
-    extractor_agent, obligations_agent, risks_agent, 
+    extractor_agent, obligations_agent, risks_agent, negotiation_agent,
     run_agent_with_fallback
 )
 from app.models import Analysis
@@ -45,22 +45,13 @@ async def analyze_contract(
             f"Identify risks. ROLE: {request.role.value}\n\n{request.text[:50000]}"
         )
 
-        # TODO: Negotiation Pack later (M8) or now if critical. 
-        # Requirement says "Analyze -> agent pipeline produces ... AnalysisResult". 
-        # AnalysisResult includes negotiation_pack. 
-        # For M5, we can return empty negotiation pack or basic stub?
-        # Let's run it if it's fast enough, but M8 is specific. 
-        # I'll populate it with empty list for now to satisfy schema.
-        
-        # Construct Result
-        # Summary comes from extractor? No, Extractor output doesn't have summary field. 
-        # AnalysisResult needs summary.
-        # We can use risks description or synthesize one? 
-        # Or add Summary to Extractor prompt?
-        # Extractor prompt has "key snippets". 
-        # I'll create a simple summary from the first few key snippets or just "Analysis for {role}".
-        # Actually, let's just put a placeholder or basic string.
-        
+        # 4. Negotiation
+        # Pass risks to negotiation agent
+        negotiation_out: NegotiationPack = await run_agent_with_fallback(
+            negotiation_agent,
+            f"Generate negotiation strategies based on these risks. ROLE: {request.role.value}\n\nRISKS_JSON: {risks_out.model_dump_json()}"
+        )
+
         summary_text = f"Analysis for {request.role.value}. Detected {len(risks_out.risks)} risks and {len(obligations_out.obligations)} obligations."
 
         analysis_result = AnalysisResult(
@@ -70,7 +61,7 @@ async def analyze_contract(
             scores=risks_out.scores,
             obligations=obligations_out.obligations,
             risks=risks_out.risks,
-            negotiation_pack=[], # Filled in negotiation stage
+            negotiation_pack=negotiation_out,
             missing_clauses=risks_out.missing_clauses,
             key_dates=[]
         )
@@ -84,7 +75,7 @@ async def analyze_contract(
             scores=analysis_result.scores.model_dump(),
             obligations=[o.model_dump() for o in analysis_result.obligations],
             risks=[r.model_dump() for r in analysis_result.risks],
-            negotiation_pack=[],
+            negotiation_pack=analysis_result.negotiation_pack.model_dump() if analysis_result.negotiation_pack else None,
             missing_clauses=[m.value for m in analysis_result.missing_clauses],
             contract_type_guess=extracted.contract_type_guess,
             parties=[p.model_dump() for p in extracted.parties]
@@ -108,9 +99,10 @@ async def get_analysis(
         raise HTTPException(status_code=404, detail="Analysis not found")
     
     # Map DB model back to Pydantic schema
-    # Negotiation pack default handling if None
-    neg_pack = result.negotiation_pack if result.negotiation_pack else []
-    
+    # Negotiation pack default handling
+    neg_pack_data = result.negotiation_pack # JSON dict or None
+    neg_pack = NegotiationPack(**neg_pack_data) if neg_pack_data else None
+
     return AnalysisResult(
         id=result.id,
         summary=result.summary if result.summary else "",
@@ -118,7 +110,7 @@ async def get_analysis(
         scores=Scores(**result.scores) if result.scores else Scores(overall=0, by_category={}),
         obligations=[Obligation(**o) for o in (result.obligations or [])],
         risks=[RiskFlag(**r) for r in (result.risks or [])],
-        negotiation_pack=[NegotiationItem(**i) for i in neg_pack],
+        negotiation_pack=neg_pack,
         missing_clauses=[RiskCategory(m) for m in (result.missing_clauses or [])],
         key_dates=result.key_dates or []
     )

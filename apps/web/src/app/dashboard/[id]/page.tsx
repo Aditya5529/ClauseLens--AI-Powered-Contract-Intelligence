@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2, AlertTriangle, CheckCircle, FileText, ArrowLeft, Download } from "lucide-react";
-import { RiskHeatmap } from "@/components/risk-heatmap"; // To be created
-import { ObligationsList } from "@/components/obligations-list"; // To be created
-import { RisksList } from "@/components/risks-list"; // To be created
+import { RiskHeatmap } from "@/components/risk-heatmap";
+import { ObligationsList } from "@/components/obligations-list";
+import { RisksList } from "@/components/risks-list";
+import { NegotiationPack } from "@/components/negotiation-pack";
 
 const fetcher = (url: string) => fetch(url).then((res) => {
     if (!res.ok) throw new Error("Failed to fetch analysis");
@@ -20,12 +21,7 @@ export default function DashboardPage() {
     const params = useParams();
     const id = params.id as string;
     const { data, error, isLoading } = useSWR(`/api/analysis/${id}`, fetcher, {
-        refreshInterval: 1000, // Poll for updates if analysis is async?
-        // Actually, our API is sync for now (await agent), but dashboard might load before? 
-        // Wait, the /analyze POST returns the result immediately. 
-        // So if we navigate here after POST, it should be ready.
-        // If we support async background processing later, polling is good.
-        // For now, retry on error is enough.
+        refreshInterval: 1000,
         shouldRetryOnError: true,
     });
 
@@ -67,11 +63,20 @@ export default function DashboardPage() {
                         </div>
                     </div>
                     <div className="flex gap-2">
-                        <Button variant="outline" size="sm">
-                            <Download className="mr-2 h-4 w-4" /> Export Report
+                        <Button variant="outline" size="sm" asChild>
+                            <a href={`/api/analysis/${id}/report`} target="_blank" rel="noopener noreferrer">
+                                <Download className="mr-2 h-4 w-4" /> Export Report
+                            </a>
                         </Button>
-                        <Button variant="outline" size="sm">
-                            <Download className="mr-2 h-4 w-4" /> Export ICS
+                        <Button variant="outline" size="sm" asChild>
+                            <a href={`/api/analysis/${id}/ics`} download>
+                                <Download className="mr-2 h-4 w-4" /> Export ICS
+                            </a>
+                        </Button>
+                        <Button variant="outline" size="sm" asChild>
+                            <a href={`/api/analysis/${id}/csv`} download>
+                                <Download className="mr-2 h-4 w-4" /> Export CSV
+                            </a>
                         </Button>
                     </div>
                 </div>
@@ -120,15 +125,18 @@ export default function DashboardPage() {
                     </TabsContent>
 
                     <TabsContent value="negotiation">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Negotiation Strategy</CardTitle>
-                                <CardDescription>Proposed points and email draft.</CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                <p className="text-muted-foreground">Coming in Milestone 8...</p>
-                            </CardContent>
-                        </Card>
+                        {data.negotiation_pack ? (
+                            <NegotiationPack
+                                items={data.negotiation_pack.items}
+                                email_draft={data.negotiation_pack.negotiation_email_draft}
+                            />
+                        ) : (
+                            <Card>
+                                <CardContent className="p-6 text-center text-muted-foreground">
+                                    No negotiation strategies available.
+                                </CardContent>
+                            </Card>
+                        )}
                     </TabsContent>
                 </Tabs>
             </div>

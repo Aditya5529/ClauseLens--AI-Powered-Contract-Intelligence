@@ -4,7 +4,8 @@ from contextlib import asynccontextmanager
 import logfire
 import uuid
 from app.database import init_db
-from app.routers import analyze, compare
+from app.database import init_db
+from app.routers import analyze, compare, exports
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -20,6 +21,7 @@ logfire.instrument_fastapi(app)
 
 app.include_router(analyze.router, prefix="/api")
 app.include_router(compare.router, prefix="/api")
+app.include_router(exports.router, prefix="/api")
 
 @app.middleware("http")
 async def add_request_id(request: Request, call_next):
