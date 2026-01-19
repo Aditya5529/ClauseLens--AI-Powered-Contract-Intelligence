@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Upload, FileText, ArrowLeft, Loader2, AlertCircle } from "lucide-react";
 import { CompareResultView } from "@/components/compare-result-view";
+import { getApiUrl } from "@/lib/utils";
 
 export default function AnalyzePage() {
     const router = useRouter();
@@ -33,7 +34,7 @@ export default function AnalyzePage() {
                 ? { role, text_a: text, text_b: textB }
                 : { role, text };
 
-            const response = await fetch(endpoint, {
+            const response = await fetch(getApiUrl(endpoint), {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(body)

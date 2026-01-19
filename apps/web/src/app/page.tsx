@@ -1,8 +1,14 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, ShieldCheck, Zap, Scale } from "lucide-react";
+import { DemoModal } from "@/components/demo-modal";
 
 export default function LandingPage() {
+  const [isDemoOpen, setIsDemoOpen] = useState(false);
+
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <header className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -35,7 +41,7 @@ export default function LandingPage() {
                   Analyze Contract <ArrowRight className="h-4 w-4" />
                 </Link>
               </Button>
-              <Button size="lg" variant="outline">
+              <Button size="lg" variant="outline" onClick={() => setIsDemoOpen(true)}>
                 View Demo
               </Button>
             </div>
@@ -49,6 +55,8 @@ export default function LandingPage() {
             </div>
           </div>
         </section>
+
+        <DemoModal open={isDemoOpen} onOpenChange={setIsDemoOpen} />
 
         <section className="bg-muted/30 py-24">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8">

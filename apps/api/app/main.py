@@ -14,10 +14,21 @@ async def lifespan(app: FastAPI):
     yield
     # Shutdown
 
+from fastapi.middleware.cors import CORSMiddleware
+
 app = FastAPI(title="ClauseLens API", lifespan=lifespan)
 
-logfire.configure()
-logfire.instrument_fastapi(app)
+# Allow direct browser calls (Option A)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# logfire.configure(send_to_logfire='if-token-present')
+# logfire.instrument_fastapi(app)
 
 app.include_router(analyze.router, prefix="/api")
 app.include_router(compare.router, prefix="/api")
@@ -28,17 +39,16 @@ app.include_router(qa.router, prefix="/api")
 async def add_request_id(request: Request, call_next):
     request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
     request.state.request_id = request_id
-    # In recent FastAPI/Starlette, middleware is async
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
     return response
 
-# Handle common errors with stable envelope
+# Handle common errors with stable envelope envelopes
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     request_id = getattr(request.state, "request_id", "unknown")
-    # Log the error
-    logfire.error(f"Global exception: {exc}", request_id=request_id)
+    # Log the error using print since logfire is disabled
+    print(f"Global exception: {exc}")
     
     return JSONResponse(
         status_code=500,

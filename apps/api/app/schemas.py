@@ -1,6 +1,7 @@
 from enum import Enum
 from typing import List, Optional, Dict, Literal
 from pydantic import BaseModel, Field, constr
+import uuid
 
 # -------------------------------------------------------------------------
 # Enums
@@ -50,120 +51,126 @@ class OwnerSide(str, Enum):
 # Base Models
 # -------------------------------------------------------------------------
 
+# -------------------------------------------------------------------------
+# Base Models
+# -------------------------------------------------------------------------
+
 class ClauseReference(BaseModel):
-    label: str = Field(..., max_length=40, description="Section number or heading")
-    excerpt: str = Field(..., max_length=280, description="Short text excerpt from the clause")
-    confidence: float = Field(..., ge=0, le=1, description="Confidence score 0.0-1.0")
+    label: str = Field(..., description="Section number or heading")
+    excerpt: str = Field(..., description="Short text excerpt from the clause")
+    confidence: float = Field(0.9, ge=0, le=1, description="Confidence score 0.0-1.0")
 
 class Party(BaseModel):
-    name: str = Field(..., max_length=80)
-    side: OwnerSide
+    name: str = Field(..., max_length=120)
+    side: str = Field("unknown", description="us/them/both/unknown") # Relaxed from Enum 
 
 # -------------------------------------------------------------------------
 # Extractor Output
 # -------------------------------------------------------------------------
 
 class ExtractedContract(BaseModel):
-    role: ContractRole
-    contract_type_guess: Literal["msa", "sla", "lease", "employment", "vendor", "nda", "other"]
-    parties: List[Party] = Field(default_factory=list, max_length=10)
-    headings: List[str] = Field(default_factory=list, max_length=40) # Each max 60 char validation handled in agent or generic validator
-    key_snippets: List[ClauseReference] = Field(default_factory=list, max_length=25)
+    # Make role optional or default, as we often pass it in context
+    role: Optional[ContractRole] = None 
+    contract_type_guess: str = "other" # Relaxed from Literal
+    parties: List[Party] = Field(default_factory=list)
+    headings: List[str] = Field(default_factory=list)
+    key_snippets: List[ClauseReference] = Field(default_factory=list)
 
 # -------------------------------------------------------------------------
 # Obligation Output
 # -------------------------------------------------------------------------
 
 class Obligation(BaseModel):
-    id: str = Field(..., pattern=r"^obl_\d+$")
-    owner_side: OwnerSide
-    action: str = Field(..., max_length=220)
-    due_date: Optional[str] = Field(None, description="ISO Date YYYY-MM-DD or null")
-    trigger_event: Optional[str] = Field(None, max_length=120)
-    dependencies: List[str] = Field(default_factory=list, max_length=6)
-    evidence_required: Optional[str] = Field(None, max_length=140)
-    clause_ref: ClauseReference
+    id: str = Field(default_factory=lambda: f"obl_{uuid.uuid4().hex[:8]}") # Auto-generate if missing
+    owner_side: str = "unknown"
+    action: str
+    due_date: Optional[str] = None
+    trigger_event: Optional[str] = None
+    dependencies: List[str] = Field(default_factory=list)
+    evidence_required: Optional[str] = None
+    clause_ref: Optional[ClauseReference] = None # Make optional if AI forgets
 
 class ObligationsOutput(BaseModel):
-    obligations: List[Obligation] = Field(default_factory=list, max_length=18)
+    obligations: List[Obligation] = Field(default_factory=list)
 
 # -------------------------------------------------------------------------
 # Risk Output
 # -------------------------------------------------------------------------
 
 class RiskFlag(BaseModel):
-    id: str = Field(..., pattern=r"^risk_\d+$")
-    category: RiskCategory
-    severity: Severity
-    description: str = Field(..., max_length=160)
-    rationale: str = Field(..., max_length=300)
-    clause_ref: ClauseReference
-    negotiation_suggestion: Optional[str] = Field(None, max_length=220)
+    id: str = Field(default_factory=lambda: f"risk_{uuid.uuid4().hex[:8]}")
+    category: str = "other" # Relaxed from Enum
+    severity: str = "medium" # Relaxed from Enum
+    description: str
+    rationale: str
+    clause_ref: Optional[ClauseReference] = None
+    negotiation_suggestion: Optional[str] = None
 
 class Scores(BaseModel):
-    overall: int = Field(..., ge=0, le=100)
-    by_category: Dict[RiskCategory, int]
+    overall: int = 70
+    by_category: Dict[str, int] = Field(default_factory=dict)
 
 class RiskOutput(BaseModel):
-    role: ContractRole
-    scores: Scores
-    risks: List[RiskFlag] = Field(default_factory=list, max_length=14)
-    missing_clauses: List[RiskCategory] = Field(default_factory=list, max_length=12)
+    role: Optional[ContractRole] = None
+    scores: Optional[Scores] = None
+    risks: List[RiskFlag] = Field(default_factory=list)
+    missing_clauses: List[str] = Field(default_factory=list)
 
 # -------------------------------------------------------------------------
 # Negotiation Output
 # -------------------------------------------------------------------------
 
 class NegotiationItem(BaseModel):
-    issue: str = Field(..., max_length=180)
-    ask: str = Field(..., max_length=220)
-    fallback: str = Field(..., max_length=220)
-    walk_away: str = Field(..., max_length=220)
-    clause_ref: ClauseReference
+    issue: str
+    ask: str
+    fallback: str
+    walk_away: str
+    clause_ref: Optional[ClauseReference] = None
 
 class NegotiationPack(BaseModel):
-    items: List[NegotiationItem] = Field(default_factory=list, max_length=10)
-    negotiation_email_draft: str = Field(..., max_length=2200)
+    items: List[NegotiationItem] = Field(default_factory=list)
+    negotiation_email_draft: str = ""
 
 # -------------------------------------------------------------------------
 # End-to-End Analysis Result
 # -------------------------------------------------------------------------
 
 class AnalysisResult(BaseModel):
-    id: Optional[str] = None # Added for UI navigation
-    summary: str = Field(..., max_length=350)
+    id: Optional[str] = None 
+    summary: str
     role: ContractRole
     scores: Scores
     obligations: List[Obligation]
     risks: List[RiskFlag]
     negotiation_pack: Optional[NegotiationPack] = None
-    missing_clauses: List[RiskCategory]
-    key_dates: List[Dict] = Field(default_factory=list) # Optional extra
+    missing_clauses: List[str] # Changed from RiskCategory to str
+    key_dates: List[Dict] = Field(default_factory=list) 
 
 # -------------------------------------------------------------------------
 # Compare Output
 # -------------------------------------------------------------------------
 
 class CompareChange(BaseModel):
-    change_type: Literal["added", "removed", "modified"]
-    summary: str = Field(..., max_length=220)
-    clause_ref: ClauseReference
-    severity_delta: Optional[int] = Field(None, ge=-2, le=2)
+    change_type: str = "modified" # Relaxed Literal
+    summary: str
+    clause_ref: Optional[ClauseReference] = None
+    severity_delta: Optional[int] = 0
 
 class CompareResult(BaseModel):
-    summary: str = Field(..., max_length=350)
+    summary: str
     role: ContractRole
-    changed_obligations: List[CompareChange] = Field(default_factory=list, max_length=12)
-    changed_risks: List[CompareChange] = Field(default_factory=list, max_length=12)
-    added_clauses: List[str] = Field(default_factory=list, max_length=12)
-    removed_clauses: List[str] = Field(default_factory=list, max_length=12)
+    changed_obligations: List[CompareChange] = Field(default_factory=list)
+    changed_risks: List[CompareChange] = Field(default_factory=list)
+    added_clauses: List[str] = Field(default_factory=list)
+    removed_clauses: List[str] = Field(default_factory=list)
 
 # -------------------------------------------------------------------------
 # Q&A Output
 # -------------------------------------------------------------------------
 
 class QAResult(BaseModel):
-    question: str = Field(..., max_length=240)
+    question: str
     answer_found: bool
-    answer: str = Field(..., max_length=600)
+    answer: str
     clause_ref: Optional[ClauseReference] = None
+

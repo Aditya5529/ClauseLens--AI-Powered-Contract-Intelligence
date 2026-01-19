@@ -1,0 +1,25 @@
+SOFTWARE SERVICES AGREEMENT
+
+Effective Date: January 20, 2026 Between:
+
+TechFlow Solutions Inc. ("Provider"), a Delaware corporation.
+AlphaCorp Retail ("Client"), a New York corporation.
+1. SERVICES Provider agrees to develop the "AlphaStream" e-commerce platform according to the specifications in Exhibit A.
+
+2. PAYMENT TERMS Client shall pay all invoices within sixty (60) days of receipt. Late payments shall incur no interest. Provider must submit specific timesheets by the 5th of each month; failure to do so results in forfeiture of payment for that month.
+
+3. INTELLECTUAL PROPERTY Client shall own all right, title, and interest in all Deliverables, including all Source Code. Provider hereby assigns to Client all rights in any "Background Technology" or pre-existing code incorporated into the Deliverables.
+
+4. CONFIDENTIALITY Provider shall keep all Client information confidential indefinitely. Client provides no warranty regarding the accuracy of such information.
+
+5. INDEMNIFICATION Provider determines to indemnify, defend, and hold harmless Client from ANY AND ALL claims, damages, liabilities, and expenses (including legal fees) arising out of or related to this Agreement, regardless of whether caused by Provider's negligence or willful misconduct. This indemnity obligation is unlimited.
+
+6. TERMINATION Client may terminate this Agreement at any time, for any reason or no reason, upon immediate written notice to Provider. Provider may only terminate this Agreement for material breach by Client after providing ninety (90) days notice and a sixty (60) day cure period.
+
+7. NON-COMPETE During the term of this Agreement and for a period of five (5) years thereafter, Provider agrees not to provide software development services to any entity that competes with Client in the retail sector, worldwide.
+
+8. LIMITATION OF LIABILITY Client's total liability under this Agreement shall not exceed the total fees paid for the previous one (1) month of services. Provider's liability is unlimited.
+
+IN WITNESS WHEREOF, the parties have executed this Agreement.
+
+TechFlow Solutions Inc. AlphaCorp Retail Date: _______________ Date: _______________

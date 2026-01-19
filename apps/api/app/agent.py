@@ -1,5 +1,6 @@
 import os
 import logfire
+import json
 from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.models.openai import OpenAIModel
 from dotenv import load_dotenv
@@ -15,105 +16,127 @@ from app.prompts import (
 load_dotenv()
 
 # Configure Models
-OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
-BASE_URL = "https://openrouter.ai/api/v1"
+os.environ["OPENAI_API_KEY"] = os.getenv("OPENROUTER_API_KEY")
+os.environ["OPENAI_BASE_URL"] = "https://openrouter.ai/api/v1"
 
 # Primary Model
 primary_model = OpenAIModel(
-    model_name="openrouter:xiaomi/mimo-v2-flash:free",
-    base_url=BASE_URL,
-    api_key=OPENROUTER_API_KEY,
+    model_name="xiaomi/mimo-v2-flash:free",
 )
 
 # Fallback Model
 fallback_model = OpenAIModel(
-    model_name="openrouter:mistralai/devstral-2512:free",
-    base_url=BASE_URL,
-    api_key=OPENROUTER_API_KEY,
+    model_name="mistralai/devstral-2512:free",
 )
 
 # -------------------------------------------------------------------------
 # Agents Definition
 # -------------------------------------------------------------------------
 
-extractor_agent = Agent(
+extractor_agent = Agent[ExtractedContract](
     model=primary_model,
-    result_type=ExtractedContract,
     system_prompt=EXTRACTOR_PROMPT,
     retries=3
 )
+extractor_agent.custom_system_prompt = EXTRACTOR_PROMPT
 
-obligations_agent = Agent(
+obligations_agent = Agent[ObligationsOutput](
     model=primary_model,
-    result_type=ObligationsOutput,
     system_prompt=OBLIGATIONS_PROMPT,
     retries=3
 )
+obligations_agent.custom_system_prompt = OBLIGATIONS_PROMPT
 
-risks_agent = Agent(
+risks_agent = Agent[RiskOutput](
     model=primary_model,
-    result_type=RiskOutput,
     system_prompt=RISKS_PROMPT,
     retries=3
 )
+risks_agent.custom_system_prompt = RISKS_PROMPT
 
-negotiation_agent = Agent(
+negotiation_agent = Agent[NegotiationPack](
     model=primary_model,
-    result_type=NegotiationPack,
     system_prompt=NEGOTIATION_PROMPT,
     retries=3
 )
+negotiation_agent.custom_system_prompt = NEGOTIATION_PROMPT
 
-compare_agent = Agent(
+compare_agent = Agent[CompareResult](
     model=primary_model,
-    result_type=CompareResult,
     system_prompt=COMPARE_PROMPT,
     retries=3
 )
+compare_agent.custom_system_prompt = COMPARE_PROMPT
 
-qa_agent = Agent(
+qa_agent = Agent[QAResult](
     model=primary_model,
-    result_type=QAResult,
     system_prompt=QA_PROMPT,
     retries=3
 )
+qa_agent.custom_system_prompt = QA_PROMPT
 
 # -------------------------------------------------------------------------
 # Fallback Execution Params
 # -------------------------------------------------------------------------
 
-async def run_agent_with_fallback(agent: Agent, user_prompt: str, deps=None) -> any:
+async def run_agent_with_fallback(agent: Agent, user_prompt: str, result_type: type = str, deps=None) -> any:
     """
     Run agent with primary model, fall back to secondary model on failure.
-    Retries for validation errors are handled by PydanticAI internally (3 retries).
-    This layer handles Network/API errors or persistent validation failures.
+    Robustly handles return types (data vs output) and auto-parses JSON if needed.
     """
+    
+    async def extract_result(run_result, target_type):
+        # 1. Try standard 'data' (PydanticAI standard)
+        if hasattr(run_result, 'data'):
+            return run_result.data
+            
+        # 2. Try 'output' (Seen in installed version)
+        if hasattr(run_result, 'output'):
+            val = run_result.output
+            # If we got a string but expect a model, parse it
+            if isinstance(val, str) and target_type != str and hasattr(target_type, 'model_validate_json'):
+                try:
+                    # Clean potential markdown code blocks
+                    cleaned_val = val.strip()
+                    if cleaned_val.startswith("```json"):
+                        cleaned_val = cleaned_val[7:]
+                    if cleaned_val.startswith("```"):
+                        cleaned_val = cleaned_val[3:]
+                    if cleaned_val.endswith("```"):
+                        cleaned_val = cleaned_val[:-3]
+                    cleaned_val = cleaned_val.strip()
+                    
+                    return target_type.model_validate_json(cleaned_val)
+                except Exception as parse_err:
+                    logfire.warn(f"Failed to parse string output to {target_type}: {parse_err}")
+                    # Return raw string if parsing fails, better than crashing?
+                    # Or maybe raise error? Raising error is safer for logic flow.
+                    raise parse_err
+            return val
+            
+        return None
+
     try:
         # Try Primary
         result = await agent.run(user_prompt, deps=deps)
-        return result.data
+        return await extract_result(result, result_type)
+        
     except Exception as e:
         logfire.warn(f"Primary model failed: {e}. Switching to fallback.", error=str(e))
         try:
-            # Try Fallback using the same agent but overriding the model?
-            # PydanticAI run() doesn't accept model override directly in 0.0.x? 
-            # Actually checking docs/code... usually agent is bound to model.
-            # We can create a temporary agent or use a robust pattern.
-            # For now, let's assume we can re-run or just log.
-            # Actually, we can clone the agent or just use `agent.run(..., model=fallback_model)` if supported.
-            # If not supported, we instantiate a new agent or fallback is manual.
-            # Let's try passing model if possible, or just fail for now as PydanticAI is new.
-            # PydanticAI Agent constructor takes model.
-            # We'll re-instantiate for fallback to be safe.
+            sys_prompt = getattr(agent, 'custom_system_prompt', "You are a helpful assistant.")
             
-            fallback_agent = Agent(
+            fallback_agent = Agent[result_type](
                 model=fallback_model,
-                result_type=agent.result_type,
-                system_prompt=agent.system_prompt,
+                system_prompt=sys_prompt,
                 retries=3
             )
+            
             result = await fallback_agent.run(user_prompt, deps=deps)
-            return result.data
+            return await extract_result(result, result_type)
+            
         except Exception as e2:
             logfire.error(f"Fallback model also failed: {e2}")
+            # If strictly failing, maybe return empty object if possible?
+            # No, raise error so 500 is honest, or handle upstream.
             raise e2

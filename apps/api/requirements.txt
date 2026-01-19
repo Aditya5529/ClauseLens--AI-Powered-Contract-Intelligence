@@ -6,4 +6,5 @@ alembic
 asyncpg
 python-multipart
 python-dotenv
-logfire
+logfire[fastapi]
+requests

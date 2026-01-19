@@ -12,6 +12,7 @@ import { ObligationsList } from "@/components/obligations-list";
 import { RisksList } from "@/components/risks-list";
 import { NegotiationPack } from "@/components/negotiation-pack";
 import { ChatInterface } from "@/components/chat-interface";
+import { getApiUrl } from "@/lib/utils";
 
 const fetcher = (url: string) => fetch(url).then((res) => {
     if (!res.ok) throw new Error("Failed to fetch analysis");
@@ -21,7 +22,7 @@ const fetcher = (url: string) => fetch(url).then((res) => {
 export default function DashboardPage() {
     const params = useParams();
     const id = params.id as string;
-    const { data, error, isLoading } = useSWR(`/api/analysis/${id}`, fetcher, {
+    const { data, error, isLoading } = useSWR(getApiUrl(`/api/analysis/${id}`), fetcher, {
         refreshInterval: 1000,
         shouldRetryOnError: true,
     });
@@ -65,17 +66,17 @@ export default function DashboardPage() {
                     </div>
                     <div className="flex gap-2">
                         <Button variant="outline" size="sm" asChild>
-                            <a href={`/api/analysis/${id}/report`} target="_blank" rel="noopener noreferrer">
+                            <a href={getApiUrl(`/api/analysis/${id}/report`)} target="_blank" rel="noopener noreferrer">
                                 <Download className="mr-2 h-4 w-4" /> Export Report
                             </a>
                         </Button>
                         <Button variant="outline" size="sm" asChild>
-                            <a href={`/api/analysis/${id}/ics`} download>
+                            <a href={getApiUrl(`/api/analysis/${id}/ics`)} download>
                                 <Download className="mr-2 h-4 w-4" /> Export ICS
                             </a>
                         </Button>
                         <Button variant="outline" size="sm" asChild>
-                            <a href={`/api/analysis/${id}/csv`} download>
+                            <a href={getApiUrl(`/api/analysis/${id}/csv`)} download>
                                 <Download className="mr-2 h-4 w-4" /> Export CSV
                             </a>
                         </Button>

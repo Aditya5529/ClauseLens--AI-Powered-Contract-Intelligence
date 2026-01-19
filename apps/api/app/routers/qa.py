@@ -33,5 +33,5 @@ async def ask_question(request: QARequest, db: AsyncSession = Depends(get_db)):
         f"QUESTION: {request.question}"
     )
     
-    qa_result: QAResult = await run_agent_with_fallback(qa_agent, prompt)
+    qa_result: QAResult = await run_agent_with_fallback(qa_agent, prompt, result_type=QAResult)
     return qa_result

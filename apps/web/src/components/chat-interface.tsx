@@ -6,6 +6,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { MessageCircle, X, Send, User, Bot, Loader2 } from "lucide-react";
+import { getApiUrl } from "@/lib/utils";
 
 interface Message {
     role: "user" | "assistant";
@@ -27,7 +28,7 @@ export function ChatInterface({ analysisId }: { analysisId: string }) {
         setIsLoading(true);
 
         try {
-            const res = await fetch("/api/qa", {
+            const res = await fetch(getApiUrl("/api/qa"), {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ analysis_id: analysisId, question: userMsg }),
