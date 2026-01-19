@@ -1,14 +1,24 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from contextlib import asynccontextmanager
 import logfire
 import uuid
-import time
-from typing import Optional
+from app.database import init_db
+from app.routers import analyze
 
-app = FastAPI(title="ClauseLens API")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup
+    await init_db()
+    yield
+    # Shutdown
+
+app = FastAPI(title="ClauseLens API", lifespan=lifespan)
 
 logfire.configure()
 logfire.instrument_fastapi(app)
+
+app.include_router(analyze.router, prefix="/api")
 
 @app.middleware("http")
 async def add_request_id(request: Request, call_next):
