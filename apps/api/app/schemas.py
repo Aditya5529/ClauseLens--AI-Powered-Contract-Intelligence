@@ -136,7 +136,7 @@ class AnalysisResult(BaseModel):
     scores: Scores
     obligations: List[Obligation]
     risks: List[RiskFlag]
-    negotiation_pack: List[NegotiationItem]
+    negotiation_pack: Optional[NegotiationPack] = None
     missing_clauses: List[RiskCategory]
     key_dates: List[Dict] = Field(default_factory=list) # Optional extra
 
