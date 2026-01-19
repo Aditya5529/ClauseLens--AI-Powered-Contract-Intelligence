@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+pydantic-ai
+sqlalchemy
+alembic
+asyncpg
+python-multipart
+python-dotenv
+logfire
